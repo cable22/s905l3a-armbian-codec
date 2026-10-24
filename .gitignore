@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.o
+*.ko
+*.mod
+*.mod.c
+*.order
+*.symvers
+.venv/
+build/
+
+/artifacts/
+/scratch/
