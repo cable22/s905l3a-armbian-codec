@@ -1,0 +1,44 @@
+From e3fd826c24f2f6d0a5804406fb321f95139b8da9 Mon Sep 17 00:00:00 2001
+From: onekvm-codec <onekvm-codec@localhost>
+Date: Sat, 31 Oct 2026 05:23:51 +0000
+Subject: [PATCH 2/2] local: meson-vdec: drop VP9 from the G12A format table
+
+The S905L3A variant used here (CM311A-YST) has its VP9 decoder fused
+off in efuse: the format still enumerates but the VPU never answers,
+so players that pick VP9 stall. MPEG1/2 was dropped for the same
+reason.
+
+This is a downstream-only patch; do not send it upstream.
+
+Verified on the same board: after removal the G12A table exposes only
+HEVC and H264, and both decode normally.
+---
+ drivers/staging/media/meson/vdec/vdec_platform.c | 12 ------------
+ 1 file changed, 12 deletions(-)
+
+diff --git a/drivers/staging/media/meson/vdec/vdec_platform.c b/drivers/staging/media/meson/vdec/vdec_platform.c
+index d53652d48..dbc2960a3 100644
+--- a/drivers/staging/media/meson/vdec/vdec_platform.c
++++ b/drivers/staging/media/meson/vdec/vdec_platform.c
+@@ -152,18 +152,6 @@ static const struct amvdec_format vdec_formats_gxm[] = {
+ 
+ static const struct amvdec_format vdec_formats_g12a[] = {
+ 	{
+-		.pixfmt = V4L2_PIX_FMT_VP9,
+-		.min_buffers = 16,
+-		.max_buffers = 24,
+-		.max_width = 3840,
+-		.max_height = 2160,
+-		.vdec_ops = &vdec_hevc_ops,
+-		.codec_ops = &codec_vp9_ops,
+-		.firmware_path = "meson/vdec/g12a_vp9.bin",
+-		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
+-		.flags = V4L2_FMT_FLAG_COMPRESSED |
+-			 V4L2_FMT_FLAG_DYN_RESOLUTION,
+-	}, {
+ 		.pixfmt = V4L2_PIX_FMT_H264,
+ 		.min_buffers = 2,
+ 		.max_buffers = 24,
+-- 
+2.47.3
+

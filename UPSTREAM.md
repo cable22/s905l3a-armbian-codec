@@ -9,6 +9,7 @@
 | 运行内核 | `6.12.111-ophub` |
 | DTB | `meson-g12a-s905l3a-cm311.dtb` |
 | **内核源码仓库** | [`ophub/linux-6.12.y`](https://github.com/ophub/linux-6.12.y)（源自 unifreq，`main` 分支） |
+| **补丁生成基线** | `04f592a31`（`main`，commit 标题 `up to 6.12.114`，2026-10-31 拉取） |
 | **补丁目标文件** | `drivers/staging/media/meson/vdec/vdec_platform.c` |
 
 > 关键结论：盒子的 `meson-vdec` 是 **out-of-tree** 编译，源码树 = ophub 内核的
@@ -19,18 +20,35 @@
 
 ## 补丁序列
 
-| 补丁 | 目标文件 | 内容 | 状态 |
-|---|---|---|---|
-| `patches/vdec/0001-meson-vdec-g12a-hevc.patch` | `vdec_platform.c` | g12a 表 VP9→HEVC + firmware 声明 | 已生成，`git apply --check` 通过 |
+| 补丁 | 目标文件 | 内容 | 口径 | 状态 |
+|---|---|---|---|---|
+| `patches/vdec/0001-media-meson-vdec-g12a-register-hevc.patch` | `vdec_platform.c` | g12a 表追加 HEVC 项（保留 VP9）+ `g12a_hevc_mmu.bin` 固件声明 | 上游口径 | 已生成，`git apply` 干净打上 |
+| `patches/vdec/0002-local-meson-vdec-g12a-drop-vp9.patch` | `vdec_platform.c` | g12a 表移除 VP9 项 | 本地口径 | 已生成，`git apply` 干净打上 |
 
 - 完整源码树（`codec_hevc.c` 等 24 个文件）**不进补丁**——是 ophub 上游自带的。
-- 补丁**只碰 g12a 表**；sm1 表、`vdec.c`、`codec_vp9.c` 的实验残留已排除（见下）。
+- 补丁**只碰 g12a 表**；sm1 表、`vdec.c`、`codec_vp9.c` 的实验残留已排除。
+- 补丁只用于本地跟随上游更新，**不向上游发合并请求**。
+- 验证入口：`./tools/box-vdec/update-patch.sh`（拉基线 + 按序应用全部补丁）。
+
+## 构建记录
+
+### 2026-10-31 · 首次正式构建（未部署）
+
+| 项 | 值 |
+|---|---|
+| 源码 | ophub/linux-6.12.y `04f592a31` + 0001 + 0002 |
+| 编译环境 | 盒子本地 out-of-tree，headers `/usr/src/linux-headers-6.12.111-ophub` |
+| 构建目录 | `/root/vdec-mainline-build`（独立目录，未覆盖 `/root/vdec-build`） |
+| 产物 | `artifacts/box-vdec/builds/meson-vdec-6.12.111-g12a-hevc-20261031.ko`（4 288 616 B） |
+| md5 | `920aa94103fe389f064e8c21ea12b20b` |
+| sha256 | `ac653c2e8372df22500e3ca6027ad093064a22c55ea64b8c8fe2f3673648c876` |
+| vermagic | `6.12.111-ophub SMP preempt mod_unload aarch64` |
+| 固件声明 | 含 `meson/vdec/g12a_hevc_mmu.bin`；g12a 表格式 = H264 + HEVC |
+| 实机验证 | **未做**（本次只编译、不部署；帧数记录沿用 2026-10-14 结论） |
 
 ## 尚待锁定
 
-以下信息仍未记录，升级新基线前建议补齐：
-
-- 实际使用的镜像文件及 SHA-256；
+- 实际使用的 Armbian 镜像文件及 SHA-256；
 - 内核配置、编译器/工具链版本；
 - FFmpeg 版本、编译选项和测试片源版本；
 - `g12a_hevc_mmu.bin` 固件文件的来源版本。
@@ -46,5 +64,3 @@
 3. 构建结果、模块 vermagic 和部署文件哈希；
 4. H.264、HEVC 及新增格式的实测帧数、CMA 状态和重复测试结果；
 5. 未通过项目、回滚方式和本次是否可作为稳定基线。
-
-当前补丁序列尚未从本地源码快照生成。

@@ -1,0 +1,55 @@
+From c5cc1311f4e729aa66a2dcd5b73eaf640bfa3df6 Mon Sep 17 00:00:00 2001
+From: onekvm-codec <onekvm-codec@localhost>
+Date: Sat, 31 Oct 2026 05:23:51 +0000
+Subject: [PATCH 1/2] media: meson-vdec: register HEVC decoding on G12A
+
+G12A SoCs have a HEVC decoder block that codec_hevc.c already supports
+(revision >= VDEC_REVISION_G12A), but vdec_formats_g12a[] never
+registers V4L2_PIX_FMT_HEVC, so userspace cannot select it.
+
+Append an HEVC entry to the G12A format table and declare
+g12a_hevc_mmu.bin so request_firmware() finds the firmware.
+
+Verified on CM311A-YST (S905L3A, ophub 6.12.111-ophub): 1080p30 HEVC
+decodes through hevc_v4l2m2m (104 frames per 4 s clip, repeated 4x);
+4K needs cma=512M.
+---
+ drivers/staging/media/meson/vdec/vdec_platform.c | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/staging/media/meson/vdec/vdec_platform.c b/drivers/staging/media/meson/vdec/vdec_platform.c
+index 870e61ded..d53652d48 100644
+--- a/drivers/staging/media/meson/vdec/vdec_platform.c
++++ b/drivers/staging/media/meson/vdec/vdec_platform.c
+@@ -175,7 +175,19 @@ static const struct amvdec_format vdec_formats_g12a[] = {
+ 		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
+ 		.flags = V4L2_FMT_FLAG_COMPRESSED |
+ 			 V4L2_FMT_FLAG_DYN_RESOLUTION,
+-	},
++	}, {
++		.pixfmt = V4L2_PIX_FMT_HEVC,
++		.min_buffers = 4,
++		.max_buffers = 24,
++		.max_width = 3840,
++		.max_height = 2160,
++		.vdec_ops = &vdec_hevc_ops,
++		.codec_ops = &codec_hevc_ops,
++		.firmware_path = "meson/vdec/g12a_hevc_mmu.bin",
++		.pixfmts_cap = { V4L2_PIX_FMT_NV12M, 0 },
++		.flags = V4L2_FMT_FLAG_COMPRESSED |
++			 V4L2_FMT_FLAG_DYN_RESOLUTION,
++	}
+ };
+ 
+ static const struct amvdec_format vdec_formats_sm1[] = {
+@@ -243,6 +255,7 @@ const struct vdec_platform vdec_platform_sm1 = {
+ };
+ 
+ MODULE_FIRMWARE("meson/vdec/g12a_h264.bin");
++MODULE_FIRMWARE("meson/vdec/g12a_hevc_mmu.bin");
+ MODULE_FIRMWARE("meson/vdec/g12a_vp9.bin");
+ MODULE_FIRMWARE("meson/vdec/gxbb_h264.bin");
+ MODULE_FIRMWARE("meson/vdec/gxl_h264.bin");
+-- 
+2.47.3
+

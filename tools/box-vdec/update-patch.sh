@@ -1,41 +1,60 @@
 #!/usr/bin/env bash
-# 跟随 ophub 上游更新：试探补丁能否干净打上新基线
+# 跟随 ophub 上游更新：拉新基线 + 按顺序试探本地补丁序列
 #
-# 用途：ophub 升级内核后，检查本地 g12a-hevc 补丁是否还能用。
-#       本脚本只做「拉新基线 + 试探打补丁」，不碰盒子、不改任何正式文件。
+# 用途：ophub 升级内核后，检查 patches/vdec/*.patch 是否还能干净应用。
+#       本脚本只做「拉基线文件 + 顺序应用补丁」，不碰盒子、不改任何正式文件。
 #
 # 用法：
 #   ./update-patch.sh                    # 用默认 6.12.y / main
 #   ./update-patch.sh 6.18.y main        # 指定分支
+#
+# 补丁涉及哪些文件是从补丁自身（+++ b/ 行）解析的，新增补丁不用改脚本。
 set -euo pipefail
 
 BRANCH="${1:-6.12.y}"
 REF="${2:-main}"
-BASE_URL="https://raw.githubusercontent.com/ophub/linux-${BRANCH}/${REF}/drivers/staging/media/meson/vdec"
+RAW="https://raw.githubusercontent.com/ophub/linux-${BRANCH}/${REF}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+PATCH_DIR="${HERE}/../../patches/vdec"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+shopt -s nullglob
+PATCHES=("$PATCH_DIR"/*.patch)
+(( ${#PATCHES[@]} > 0 )) || { echo "没有补丁: $PATCH_DIR" >&2; exit 1; }
+
 echo "== 拉取上游基线: ophub/linux-${BRANCH} @ ${REF} =="
-curl -fsSL "${BASE_URL}/vdec_platform.c" -o "$WORK/vdec_platform.c"
-echo "  基线文件行数: $(wc -l < "$WORK/vdec_platform.c")"
+FILES=()
+for p in "${PATCHES[@]}"; do
+  while IFS= read -r f; do
+    FILES+=("$f")
+  done < <(grep -o '^+++ b/.*' "$p" | sed 's|^+++ b/||')
+done
+mapfile -t FILES < <(printf '%s\n' "${FILES[@]}" | sort -u)
 
-PATCH="${HERE}/../../patches/vdec/0001-meson-vdec-g12a-hevc.patch"
-[[ -f "$PATCH" ]] || { echo "补丁不存在: $PATCH" >&2; exit 1; }
+for f in "${FILES[@]}"; do
+  mkdir -p "$WORK/$(dirname "$f")"
+  curl -fsSL --max-time 30 "${RAW}/${f}" -o "$WORK/$f"
+  echo "  $f ($(wc -l < "$WORK/$f") 行)"
+done
 
-# 补丁内部路径是 a/drivers/.../vdec_platform.c，重建对应目录树
-mkdir -p "$WORK/drivers/staging/media/meson/vdec"
-mv "$WORK/vdec_platform.c" "$WORK/drivers/staging/media/meson/vdec/vdec_platform.c"
+cd "$WORK"
+git init -q
+git add -A >/dev/null 2>&1
+git -c user.email=x@x -c user.name=x commit -qm baseline >/dev/null 2>&1
 
-echo "== 试探补丁（git apply --check） =="
-if (cd "$WORK" && git init -q && git add -A >/dev/null 2>&1 \
-      && git -c user.email=x@x -c user.name=x commit -qm baseline >/dev/null 2>&1 \
-      && git apply --check "$PATCH" 2>"$WORK/err.log"); then
-  echo "✅ 补丁可直接干净打上，无需修改。"
-else
-  echo "❌ 补丁打不上，冲突如下："
-  cat "$WORK/err.log"
-  echo
-  echo "→ 按 patches/vdec/README.md 的『步骤 3：打不上』手动适配。"
-fi
+echo "== 按顺序应用补丁 =="
+for p in "${PATCHES[@]}"; do
+  name="$(basename "$p")"
+  if git apply "$p" 2>"$WORK/err.log"; then
+    echo "✅ $name"
+  else
+    echo "❌ $name"
+    cat "$WORK/err.log"
+    echo
+    echo "→ 按 patches/vdec/README.md 的「打不上时怎么改」手动适配后重新生成补丁。"
+    exit 1
+  fi
+done
+echo "✅ 全部 ${#PATCHES[@]} 个补丁可干净应用到 ophub/linux-${BRANCH}@${REF}"
