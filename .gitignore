@@ -11,3 +11,8 @@ build/
 
 /artifacts/
 /scratch/
+
+# 大体积镜像文件（本地归档，绝不进 Git）
+*.img
+*.img.gz
+*.img.xz

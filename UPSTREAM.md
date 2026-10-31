@@ -46,6 +46,18 @@
 | 固件声明 | 含 `meson/vdec/g12a_hevc_mmu.bin`；g12a 表格式 = H264 + HEVC |
 | 实机验证 | **未做**（本次只编译、不部署；帧数记录沿用 2026-10-14 结论） |
 
+### 2026-10-31 · 可刷镜像构建
+
+| 项 | 值 |
+|---|---|
+| 基础镜像 | `Armbian_26.11.0_amlogic_s905l3a_trixie_6.12.111_server_2026.10.01.img.gz`（ophub 官方，873 411 639 B，sha256 `374b1fc4…d122ac`） |
+| 构建方式 | `tools/box-vdec/build-flashable-image.sh`（离线 debugfs 编辑根分区，不重编内核） |
+| 写入内容 | `updates/meson-vdec.ko`（`920aa941…`）、`updates/amvenc_avc.ko`（`26e4bcd3…`）、`meson/venc/ga_h264_enc_cabac.bin`、`modules-load.d/amvenc_avc.conf`、重建的 `modules.*` 索引 |
+| 产物 | `artifacts/box-vdec/images/Armbian_26.11.0_amlogic_s905l3a_trixie_6.12.111_server_2026.10.01-onekvm-hevc.img.gz`（872 704 585 B） |
+| sha256 | `c4b5ce5dbd4254da040275e4a493aff0c9f6aee70ceb6ee9cd7b77bf3f822e0c` |
+| 静态校验 | vermagic 一致、模块与索引回读一致、`gzip -t` 通过、`e2fsck` 通过、分区表未变 |
+| 实机验证 | **未做**（x86_64 主机无法启动 arm64 镜像；刷入后需按能力矩阵判据复测） |
+
 ## 尚待锁定
 
 - 实际使用的 Armbian 镜像文件及 SHA-256；
