@@ -44,7 +44,7 @@ jobs:
               '1. 从镜像内 `/etc/armbian-release` 或构建日志锁定完整 40 位内核 commit。',
               '2. 运行 `./tools/box-vdec/update-patch.sh 6.12.y <commit>` 确认补丁可干净应用。',
               '3. 手动触发 `build-candidate` workflow，填入 release tag 和 commit。',
-              '4. 静态校验通过后自行决定是否刷机实机验收；不要自动标 stable。',
+              '4. 构建通过后下载 artifact，自己刷机按帧数验收。',
               '',
               '本 issue 由 `track-ophub-release` 自动生成。'
             ].join('\n');
