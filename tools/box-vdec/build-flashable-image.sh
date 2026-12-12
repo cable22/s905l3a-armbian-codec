@@ -61,7 +61,7 @@ info() { printf '   %s\n' "$*"; }
 warn() { printf '\033[33m   %s\033[0m\n' "$*"; }
 die()  { printf '\033[31m错误: %s\033[0m\n' "$*" >&2; exit 1; }
 
-for c in sfdisk dd debugfs dumpe2fs e2fsck depmod modinfo sha256sum cmp gzip xz curl readlink; do
+for c in sfdisk dd debugfs dumpe2fs e2fsck depmod modinfo sha256sum cmp gzip xz curl readlink mtype mcopy mdel; do
   command -v "$c" >/dev/null || die "缺少命令: $c"
 done
 GZ=(gzip -9 -n); command -v pigz >/dev/null && GZ=(pigz -9 -n)
@@ -193,6 +193,13 @@ START="$(awk '{print $1}' <<<"$ROOTROW")"
 SIZE="$(awk '{print $2}' <<<"$ROOTROW")"
 (( START > 0 && SIZE > 0 )) || die "根分区定位失败"
 info "根分区: start=$START sectors, size=$(( SIZE * 512 / 1024 / 1024 )) MiB"
+
+# 在 FAT 启动分区的 uEnv.txt APPEND 行写入 cma=512M，让 4K 解码开箱即用。
+FAT_START="$(awk 'tolower($3)=="c"{print $1}' <<<"$ROWS" | head -1)"
+[[ -n "$FAT_START" ]] || die "找不到 FAT 启动分区（type=c）"
+log "写入启动参数 cma=512M"
+"$SCRIPT_DIR/set-boot-cma.sh" "$IMG" "$FAT_START"
+
 (( DRY_RUN )) && { log "dry-run 通过；未修改或生成镜像"; rm -rf "$RUN"; exit 0; }
 
 ROOTFS="$RUN/rootfs.ext4"
@@ -345,6 +352,13 @@ set -e
 verify_files "$ROUNDTRIP_ROOTFS" "$RUN/verify-roundtrip"
 info "最终压缩包内 ext4、模块、固件、加载配置和索引均通过校验"
 
+log "校验最终镜像的启动参数"
+rt_fat="$ROUNDTRIP_IMG@@$(( FAT_START * 512 ))"
+mtype -i "$rt_fat" ::/uEnv.txt 2>/dev/null \
+  | sed 's/\r$//' | grep '^APPEND=' | grep -q 'cma=512M' \
+  || die "最终镜像 uEnv.txt 缺少 cma=512M"
+info "最终 uEnv.txt 含 cma=512M"
+
 mv -f -- "$PARTIAL" "$OUT"
 PARTIAL=""
 rm -f -- "$ROUNDTRIP_IMG"
@@ -364,6 +378,7 @@ MANIFEST="$OUTDIR/${stem}-${SUFFIX}.manifest.txt"
   printf '基础镜像 sha256 : %s\n' "$(sha256sum "$BASE" | awk '{print $1}')"
   printf '内核版本        : %s\n' "$KVER"
   printf 'vermagic        : %s\n' "$MVERMAGIC"
+  printf '启动参数        : APPEND 已加入 cma=512M（4K 硬解所需）\n'
   printf '双编码集成      : %s\n' "$([[ $WITH_ENCODER == 1 ]] && printf '是（H.264 + HEVC）' || printf '否（显式解码专用构建）')"
   printf '输出镜像        : %s (%s B)\n' "$(basename "$OUT")" "$(stat -c %s "$OUT")"
   printf '输出 sha256     : %s\n' "$SHA"

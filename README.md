@@ -8,7 +8,7 @@ S905L3A（G12A，E900V22C / CM311A-YST）盒子在 ophub Armbian 上的硬件编
 
 | 方向 | 格式 | 分辨率 | 结果 |
 |---|---|---|---|
-| 解码 | H.264 / HEVC | 4K30、4K60 | 满帧，需 `cma=512M` |
+| 解码 | H.264 / HEVC | 4K30、4K60 | 满帧（镜像已内置 `cma=512M`，开箱即用） |
 | 编码 | H.264 | 1080p60 | 1800/1800 帧，约 57fps |
 | 编码 | HEVC | 1080p60 | 1800/1800 帧，约 60fps |
 | 编码 | H.264 / HEVC | 1080p30 | 1800 秒 / 54000 帧 |
@@ -40,7 +40,7 @@ VP9、MPEG-2、HEVC 10bit 没跑通。解码看 ffmpeg 实际输出帧数判断�
   --outdir dist --workdir "$PWD/.build-work"
 ```
 
-脚本从镜像里提取 headers，打补丁，编译 `meson-vdec.ko`、`amvenc_avc.ko`、`amvenc_hevc.ko`，再写回镜像做逐字节校验。
+脚本从镜像里提取 headers，打补丁，编译 `meson-vdec.ko`、`amvenc_avc.ko`、`amvenc_hevc.ko`，再写回镜像做逐字节校验。同时把 `cma=512M` 写进启动分区的 `uEnv.txt`，刷完直接能跑 4K 解码，不用手动改启动参数。
 
 GitHub Actions 里点 `build-candidate` 跑同样的事，填 `kernel_commit`、`release_tag`；release 里有多个 6.12 镜像时再填 `base_asset`。产物是 Actions artifact，下载后自己刷。
 
