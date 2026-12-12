@@ -21,9 +21,19 @@ on:
         required: false
         type: string
         default: ''
+      publish_release:
+        description: 'Publish the built image as a GitHub Release'
+        required: false
+        type: boolean
+        default: false
+      release_name:
+        description: 'Release tag/name, e.g. firmware-6.12.111-20261212 (required if publish_release)'
+        required: false
+        type: string
+        default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -51,6 +61,12 @@ jobs:
           if [[ -n '${{ inputs.base_sha256 }}' ]]; then
             [[ '${{ inputs.base_sha256 }}' =~ ^[0-9a-f]{64}$ ]] || {
               echo 'base_sha256 must be a 64-char lowercase SHA-256' >&2
+              exit 1
+            }
+          fi
+          if [[ '${{ inputs.publish_release }}' == 'true' ]]; then
+            [[ '${{ inputs.release_name }}' =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || {
+              echo 'release_name is required when publish_release is true' >&2
               exit 1
             }
           fi
@@ -132,3 +148,25 @@ jobs:
             ${{ runner.temp }}/codec-build/*.log
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Prepare release notes and assets
+        if: inputs.publish_release
+        run: |
+          cp artifacts/box-hevc/candidate-6.12.111-ophub/monet-LICENSE.txt dist/
+          ./tools/box-vdec/release-notes.sh dist/*.manifest.txt > dist/RELEASE_NOTES.md
+          cat dist/RELEASE_NOTES.md
+
+      - name: Publish GitHub Release
+        if: inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_name }}
+          name: ${{ inputs.release_name }}
+          body_path: dist/RELEASE_NOTES.md
+          files: |
+            dist/*.img.gz
+            dist/*.img.gz.sha256
+            dist/*.manifest.txt
+            dist/monet-LICENSE.txt
+          fail_on_unmatched_files: true
+

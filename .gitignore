@@ -32,3 +32,6 @@ AGENTS.md
 # GitHub Actions 本地构建产物
 /dist/
 /.build-work/
+
+# 本地发布脚本，云端发布由 workflow 完成
+/tools/box-vdec/publish-release.sh

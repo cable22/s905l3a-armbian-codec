@@ -62,15 +62,7 @@ cd patches && sha256sum -c SHA256SUMS && cd ..
 
 ## 发布 Release
 
-构建好的固件包校验通过后，用脚本发成 Release：
-
-```bash
-./tools/box-vdec/publish-release.sh \
-  firmware-6.12.111-20261212 \
-  artifacts/box-vdec/images/ci-2026.12.12/unpacked
-```
-
-脚本会先验 SHA-256 和 gzip，再从 `.manifest.txt` 生成 Release notes，上传 `.img.gz`、`.sha256`、`.manifest.txt`。
+构建时在 `build-candidate` 里勾选 `publish_release` 并填 `release_name`（如 `firmware-6.12.111-20261212`），构建校验通过后由 GitHub 直接创建 Release 并上传固件包、`.sha256`、`.manifest.txt` 和第三方固件许可证。不勾选就只上传 Actions artifact。
 
 ## 追新
 
