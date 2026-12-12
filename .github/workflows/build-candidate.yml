@@ -11,6 +11,16 @@ on:
         description: 'ophub release tag, e.g. Armbian_trixie_arm64_server_2026.12'
         required: true
         type: string
+      base_asset:
+        description: 'Optional exact S905L3A image asset name when a release has multiple 6.12 images'
+        required: false
+        type: string
+        default: ''
+      base_sha256:
+        description: 'Optional SHA-256 of the selected base image'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -32,6 +42,18 @@ jobs:
             echo 'invalid release_tag' >&2
             exit 1
           }
+          if [[ -n '${{ inputs.base_asset }}' ]]; then
+            [[ '${{ inputs.base_asset }}' =~ ^amlogic_s905l3a_trixie_6\.12\.[A-Za-z0-9._-]+_server_[A-Za-z0-9._-]+\.img\.gz$ ]] || {
+              echo 'invalid base_asset' >&2
+              exit 1
+            }
+          fi
+          if [[ -n '${{ inputs.base_sha256 }}' ]]; then
+            [[ '${{ inputs.base_sha256 }}' =~ ^[0-9a-f]{64}$ ]] || {
+              echo 'base_sha256 must be a 64-char lowercase SHA-256' >&2
+              exit 1
+            }
+          fi
 
       - name: Install host build dependencies
         run: |
@@ -51,19 +73,37 @@ jobs:
         run: |
           ./tools/box-vdec/fetch-firmware.sh
 
+      - name: Download pinned base image
+        if: inputs.base_asset != ''
+        run: |
+          url="https://github.com/ophub/amlogic-s9xxx-armbian/releases/download/${{ inputs.release_tag }}/${{ inputs.base_asset }}"
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 10 --max-time 900 \
+            "$url" --output "$RUNNER_TEMP/${{ inputs.base_asset }}"
+          if [[ -n '${{ inputs.base_sha256 }}' ]]; then
+            echo '${{ inputs.base_sha256 }}  $RUNNER_TEMP/${{ inputs.base_asset }}' | sha256sum -c -
+          fi
+
       - name: Build flashable candidate image
         env:
           JOBS: '4'
         run: |
-          ./tools/box-vdec/build-codec-image.sh \
-            --release-tag '${{ inputs.release_tag }}' \
-            --kernel-commit '${{ inputs.kernel_commit }}' \
-            --kernel-series 6.12 \
-            --codename trixie \
-            --allow-compiler-mismatch \
-            --outdir "$GITHUB_WORKSPACE/dist" \
-            --workdir "$RUNNER_TEMP/codec-build" \
+          args=(
+            --release-tag '${{ inputs.release_tag }}'
+            --kernel-commit '${{ inputs.kernel_commit }}'
+            --kernel-series 6.12
+            --codename trixie
+            --allow-compiler-mismatch
+            --outdir "$GITHUB_WORKSPACE/dist"
+            --workdir "$RUNNER_TEMP/codec-build"
             --keep-work
+          )
+          if [[ -n '${{ inputs.base_asset }}' ]]; then
+            args+=(--base "$RUNNER_TEMP/${{ inputs.base_asset }}")
+          fi
+          if [[ -n '${{ inputs.base_sha256 }}' ]]; then
+            args+=(--base-sha256 '${{ inputs.base_sha256 }}')
+          fi
+          ./tools/box-vdec/build-codec-image.sh "${args[@]}"
 
       - name: Verify candidate checksums
         run: |
