@@ -36,11 +36,13 @@ fi
 img=$(find "$bundle" -maxdepth 1 -name '*.img.gz' | head -1)
 sha=$(find "$bundle" -maxdepth 1 -name '*.img.gz.sha256' | head -1)
 manifest=$(find "$bundle" -maxdepth 1 -name '*.manifest.txt' | head -1)
+license=$(find "$bundle" -maxdepth 1 -name '*LICENSE*.txt' -o -name 'monet-LICENSE.txt' | head -1)
 [[ -n "$img" && -n "$sha" && -n "$manifest" ]] || die "固件目录需要 .img.gz、.img.gz.sha256、.manifest.txt"
 
 log "校验固件包"
 (cd "$(dirname "$img")" && sha256sum -c "$(basename "$sha")") || die "SHA-256 校验失败"
 gzip -t "$img" || die "gzip 校验失败"
+[[ -n "$license" ]] || echo "提示: 没找到独立的第三方固件许可证文件（镜像内已写入 monet-LICENSE.txt）" >&2
 
 log "生成 Release notes"
 notes="$(mktemp)"
@@ -67,11 +69,13 @@ if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   echo "Release $tag 已存在" >&2
   exit 1
 fi
+assets=("$img" "$sha" "$manifest")
+[[ -n "$license" ]] && assets+=("$license")
 gh release create "$tag" \
   --repo "$repo" \
   --title "$title" \
   --notes-file "$notes" \
-  "$img" "$sha" "$manifest"
+  "${assets[@]}"
 rm -f "$notes"
 
 echo "https://github.com/$repo/releases/tag/$tag"
