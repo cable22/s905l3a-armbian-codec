@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: One-KVM <local@onekvm>
+Date: Sat, 12 Dec 2026 00:00:00 +0000
+Subject: [PATCH] local: meson-vdec: restore v4l2_m2m poll handling
+
+The EPOLLERR suppression added by 0004 hides decoder errors after
+V4L2_DEC_CMD_STOP. Restoring the upstream v4l2_m2m_fop_poll handler lets
+FFmpeg observe the real drain state and avoids a late-buffer flush race.
+
+Verified on 6.12.111-ophub with meson-vdec.ko SHA256
+8870b2d620a94143c510282c345ad6c465a227a8f7e9b824fa8423a1be94c87c:
+HEVC hardware decode 200/200 raw + 30/30 MP4, H.264 30/30 control.
+---
+--- a/drivers/staging/media/meson/vdec/vdec.c
++++ b/drivers/staging/media/meson/vdec/vdec.c
+@@ -961,31 +961,12 @@
+ 	return 0;
+ }
+ 
+-/*
+- * The ESPARSER consumes OUTPUT buffers as soon as queued. H.264/VP9/HEVC
+- * start CAPTURE only after the source change event; v4l2_m2m_poll() reports
+- * EPOLLERR in that window although decoded buffers are still coming.
+- * Ignore the error while OUTPUT is streaming without errors.
+- */
+-static __poll_t vdec_poll(struct file *file, struct poll_table_struct *wait)
+-{
+-	struct amvdec_session *sess =
+-		container_of(file->private_data, struct amvdec_session, fh);
+-	struct vb2_queue *src_q = v4l2_m2m_get_src_vq(sess->m2m_ctx);
+-	__poll_t rc = v4l2_m2m_fop_poll(file, wait);
+-
+-	if ((rc & EPOLLERR) && vb2_is_streaming(src_q) && !src_q->error)
+-		rc &= ~EPOLLERR;
+-
+-	return rc;
+-}
+-
+ static const struct v4l2_file_operations vdec_fops = {
+ 	.owner = THIS_MODULE,
+ 	.open = vdec_open,
+ 	.release = vdec_close,
+ 	.unlocked_ioctl = video_ioctl2,
+-	.poll = vdec_poll,
++	.poll = v4l2_m2m_fop_poll,
+ 	.mmap = v4l2_m2m_fop_mmap,
+ };
+ 

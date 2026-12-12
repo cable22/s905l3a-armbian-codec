@@ -2,19 +2,23 @@
 
 ## 一句话结论
 
-本目录维护 **G12A 平台的 HEVC 硬解注册补丁**，用于 One-KVM 盒子（CM311A-YST / S905L3A，
-DTB `compatible = "amlogic,g12a-vdec"`）。盒子这颗 SoC 是运营商定制版，**硬件阉割了 VP9**
-（efuse 熔断），而 ophub 内核的 `vdec_formats_g12a[]` 只注册了 VP9 + H264、**没有 HEVC**。
+本目录维护 **G12A 平台的 HEVC 硬解注册与稳定性补丁**，用于 One-KVM 盒子（E900V22C / S905L3A，
+DTB `compatible = "amlogic,g12a-vdec"`）。本机 VP9 当前路径不可用，本地配置不注册它，但没有充分
+证据证明该 SKU 在硅片层面被阉割。ophub 内核的 `vdec_formats_g12a[]` 只注册了 VP9 + H264、**没有 HEVC**。
 
 本地补丁序列分成两支：
 
 | 口径 | 补丁 | 作用 |
 |---|---|---|
 | 上游口径 | `0001-media-meson-vdec-g12a-register-hevc.patch` | 在 `vdec_formats_g12a[]` **追加** HEVC 表项（**保留 VP9**），并增加 `MODULE_FIRMWARE("meson/vdec/g12a_hevc_mmu.bin")` 声明。`codec_hevc.c` 里 G12A 分支代码本来就存在（`revision >= VDEC_REVISION_G12A`），只是平台表没注册。 |
-| 本地口径 | `0002-local-meson-vdec-g12a-drop-vp9.patch` | 从 g12a 表**移除** VP9 表项。盒子这颗 S905L3A 的 VP9 在 efuse 里被熔断，保留会让播放器误选后卡死。**只服务本机，不是上游补丁。** |
+| 本地口径 | `0002-local-meson-vdec-g12a-drop-vp9.patch` | 从 g12a 表**移除** VP9 表项。本机已有多次零帧/挂起实测，保留会让播放器误选后卡住；这是本机规避风险的选择，不是硅片阉割的证明。**只服务本机，不是上游补丁。** |
 
 0001 保留 VP9，是为了让 S905X2/X3 这类 VP9 正常的 G12A 设备也能直接用；盒子要求的
 「g12a 表里没有 VP9」由 0002 叠加实现。两个补丁都是可 `git apply` 顺序应用的 unified diff。
+
+稳定性补丁序列在 0003-0005 之上增加了 `0006-local-meson-vdec-restore-v4l2-poll.patch`：它撤销
+0004 的 EPOLLERR 抑制，恢复上游 `v4l2_m2m_fop_poll`。6.12.111 实机验证 HEVC 裸流 200/200、
+MP4 30/30、H.264 对照 30/30，当前交付默认使用含 0006 的解码模块 `8870b2d6...`。
 
 > 本仓库的补丁只用于**本地跟随 ophub 更新**，不向上游发合并请求。
 
@@ -42,31 +46,30 @@ DTB `compatible = "amlogic,g12a-vdec"`）。盒子这颗 SoC 是运营商定制�
 ophub 每次升级内核，`vdec_platform.c` 等文件都可能变化。先跑：
 
 ```bash
-./tools/box-vdec/update-patch.sh              # 默认 ophub/linux-6.12.y @ main
-./tools/box-vdec/update-patch.sh 6.18.y main  # 换分支/ref
+./tools/box-vdec/update-patch.sh 6.12.y <完整内核commit>
+# 跨内核系列检查时同时更换分支和固定 ref；编码 API 仍需另行适配。
+./tools/box-vdec/update-patch.sh 6.18.y <完整内核commit>
 ```
 
-脚本会从每个补丁的 `+++ b/` 行解析目标文件、拉取到临时树、按文件名顺序 `git apply`。
-输出 `✅ 全部 N 个补丁可干净应用` 就直接进步骤 2；失败会打印冲突并提示改哪里。
+脚本会校验补丁 SHA-256，从解码补丁的 `+++ b/` 行解析目标文件并拉取到临时树，
+同时在固定的 `meson-sm1-codecs` 编码源码基线上检查 H.264/HEVC 补丁。
+全部补丁依次通过 `git apply --check` 并应用后才报告成功；失败会打印冲突，不能跳过失败项。
+这只是源码检查，后续仍须使用目标镜像的 headers 重编三模块，不能以旧 `.ko` 代替。
 
-⚠️ 分支名或目录结构变了（比如升级到 6.18.y 且文件挪位）时，先改脚本里的 raw URL 前缀。
+⚠️ 分支名或目录结构变化时先修正来源；6.18 能应用编码补丁不代表其中的 6.12 API 适配仍然正确。
 
 ### 步骤 1：能干净打上 → 重新编译
 
-源码树用 ophub 那套 out-of-tree 目录（把补丁应用后的 `vdec_platform.c` 放进去，
-其余文件保持上游原样）：
+推荐使用离线入口从目标 ophub 镜像重提 headers、应用补丁并重编三模块：
 
 ```bash
-# 只编译，安装/重载动作为单独一步，需人工确认
-./tools/box-vdec/vdec-build-deploy.sh --build-only /root/vdec-mainline-build
+./tools/box-vdec/build-codec-image.sh \
+  --base <官方镜像.img.gz> --kernel-commit <完整40位内核commit>
 ```
 
-确认无误后再部署：
-
-```bash
-./tools/box-vdec/vdec-build-deploy.sh /root/vdec-mainline-build
-./tools/box-vdec/vdec-test.sh hevc_v4l2m2m /root/vtest/h265_1080p30_4s.mp4 4
-```
+只调试既有实机时才使用旧的 `vdec-build-deploy.sh --build-only /root/vdec-mainline-build`。
+其部署模式会覆盖并装卸驱动，不属于自动更新流程，必须另行明确确认；不要用带 `pkill -9` 的
+旧 `vdec-test.sh` 替代安全帧数检查。
 
 判定只看 frame 数（`frames > 0` 才算通，0 帧退出码也可能是 0，是假阳性）。
 

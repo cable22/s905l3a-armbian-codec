@@ -1,0 +1,12 @@
+diff --git a/venc-hevc/compat.c b/venc-hevc/compat.c
+--- a/venc-hevc/compat.c
++++ b/venc-hevc/compat.c
+@@ -15,7 +15,7 @@
+ 
+ #include "compat.h"
+ 
+-MODULE_IMPORT_NS("DMA_BUF");
++MODULE_IMPORT_NS(DMA_BUF);
+ 
+ #define WAVE420L_SPI		187	/* vendor DT: interrupts = <0 0xbb 1> */
+ #define CBUS_RESET_BASE		0xffd01000

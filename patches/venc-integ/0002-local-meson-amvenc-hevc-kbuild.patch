@@ -1,0 +1,37 @@
+From b2a6829beb3d9f941d885ab554885b81f74ba5ee Mon Sep 17 00:00:00 2001
+From: local <local@example.invalid>
+Date: Fri, 11 Dec 2026 07:21:38 +0000
+Subject: [PATCH] hevc
+
+---
+ drivers/staging/media/Kconfig  | 1 +
+ drivers/staging/media/Makefile | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/drivers/staging/media/Kconfig b/drivers/staging/media/Kconfig
+index 1180d04..33df570 100644
+--- a/drivers/staging/media/Kconfig
++++ b/drivers/staging/media/Kconfig
+@@ -32,6 +32,7 @@ source "drivers/staging/media/max96712/Kconfig"
+ 
+ source "drivers/staging/media/meson/vdec/Kconfig"
+ source "drivers/staging/media/meson/amvenc_avc/Kconfig"
++source "drivers/staging/media/meson/amvenc_hevc/Kconfig"
+ 
+ source "drivers/staging/media/omap4iss/Kconfig"
+ 
+diff --git a/drivers/staging/media/Makefile b/drivers/staging/media/Makefile
+index b21043d..2be19e6 100644
+--- a/drivers/staging/media/Makefile
++++ b/drivers/staging/media/Makefile
+@@ -5,6 +5,7 @@ obj-$(CONFIG_VIDEO_IMX_MEDIA)	+= imx/
+ obj-$(CONFIG_VIDEO_MAX96712)	+= max96712/
+ obj-$(CONFIG_VIDEO_MESON_VDEC)	+= meson/vdec/
+ obj-$(CONFIG_VIDEO_AMLOGIC_AVC_ENC) += meson/amvenc_avc/
++obj-$(CONFIG_VIDEO_AMLOGIC_HEVC_ENC) += meson/amvenc_hevc/
+ obj-$(CONFIG_VIDEO_OMAP4)	+= omap4iss/
+ obj-$(CONFIG_VIDEO_STARFIVE_CAMSS)	+= starfive/
+ obj-$(CONFIG_VIDEO_SUNXI)	+= sunxi/
+-- 
+2.47.3
+

@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: One-KVM <local@onekvm>
+Date: Sun, 07 Dec 2026 14:30:00 +0000
+Subject: [PATCH] local: meson-vdec: do not fail poll while OUTPUT streams
+
+Adapted from Armbian build PR #11070 for 6.12.
+Origin: https://github.com/armbian/build/pull/11070
+Signed-off-by: One-KVM <local@onekvm>
+---
+--- a/drivers/staging/media/meson/vdec/vdec.c
++++ b/drivers/staging/media/meson/vdec/vdec.c
+@@ -950,12 +950,31 @@
+ 	return 0;
+ }
+ 
++/*
++ * The ESPARSER consumes OUTPUT buffers as soon as queued. H.264/VP9/HEVC
++ * start CAPTURE only after the source change event; v4l2_m2m_poll() reports
++ * EPOLLERR in that window although decoded buffers are still coming.
++ * Ignore the error while OUTPUT is streaming without errors.
++ */
++static __poll_t vdec_poll(struct file *file, struct poll_table_struct *wait)
++{
++	struct amvdec_session *sess =
++		container_of(file->private_data, struct amvdec_session, fh);
++	struct vb2_queue *src_q = v4l2_m2m_get_src_vq(sess->m2m_ctx);
++	__poll_t rc = v4l2_m2m_fop_poll(file, wait);
++
++	if ((rc & EPOLLERR) && vb2_is_streaming(src_q) && !src_q->error)
++		rc &= ~EPOLLERR;
++
++	return rc;
++}
++
+ static const struct v4l2_file_operations vdec_fops = {
+ 	.owner = THIS_MODULE,
+ 	.open = vdec_open,
+ 	.release = vdec_close,
+ 	.unlocked_ioctl = video_ioctl2,
+-	.poll = v4l2_m2m_fop_poll,
++	.poll = vdec_poll,
+ 	.mmap = v4l2_m2m_fop_mmap,
+ };
+ 

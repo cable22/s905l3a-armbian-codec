@@ -1,0 +1,21 @@
+diff --git a/venc-hevc/w4enc.c b/venc-hevc/w4enc.c
+index 4df8cfb..5bf1988 100644
+--- a/venc-hevc/w4enc.c
++++ b/venc-hevc/w4enc.c
+@@ -25,6 +25,7 @@ MODULE_FIRMWARE(W4_FW);
+ 
+ /* host interface registers (vpuapi common_regdefine.h, wave4_regdefine.h) */
+ #define W4_PO_CONF		0x000
++#define W4_PRODUCT_CODE_REGISTER	0x1044
+ #define W4_VINT_REASON_USR	0x030
+ #define W4_HOST_INT_REQ		0x038
+ #define W4_VINT_ENABLE		0x048
+@@ -268,6 +269,8 @@ static int w4_boot(void)
+ 	if (ret)
+ 		goto free;
+ 	w4_regs = henc_k_regs();
++	pr_info("HevcEnc: product code %#010x\n",
++		w4_rd(W4_PRODUCT_CODE_REGISTER));
+ 
+ 	w4_wr(W4_BUSY_STATUS, 0);
+ 	ret = w4_reset(0x0fffffff);

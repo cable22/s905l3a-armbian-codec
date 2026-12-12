@@ -1,0 +1,16 @@
+a906dc75bdbddee23da4525555a6e516b3fb0166a40ca394bc782f36acb5bff5  vdec/0001-media-meson-vdec-g12a-register-hevc.patch
+f1b67d67ce640c845bc0325b52caef36b18dc27a092df7c58ac4f0a233a5810e  vdec/0002-local-meson-vdec-g12a-drop-vp9.patch
+245e1a9b44f4446e72b33267cc434dabd9236b9a76ad4aa15a51395a406ff678  venc-h264/0001-local-venc-h264-support-g12a.patch
+b02b7cf2dfdefaec68cae597c2928b59e0f3070bcecc7b5e1f335a799524ab54  venc-h264/0002-local-venc-h264-linux-6-12-v4l2.patch
+7a24a294e07a1e2f9f3e51506d7fc152c6aa8640c8430e537ec4d13081aa8e91  venc-h264/0003-local-venc-h264-import-dma-buf-namespace.patch
+d41e9a540bbb39a4f1fb4ffeadc39fb004efcdfe3d4839318fb628594a6ab821  venc-hevc/0001-local-venc-hevc-support-g12a.patch
+54085cf3fee3fb4b529dc077408b0715f3421c5c996707d05073b35d2eeafa77  venc-hevc/0002-local-venc-hevc-linux-6-12-v4l2.patch
+32b478f97fdf119b3b5942ab05f72d7b7277a3ed640eadd6b8ccc8c924e98794  venc-hevc/0003-local-venc-hevc-import-dma-buf-namespace.patch
+ce4a34b0e9c3c26ce22075dc35abefee3d0e08421dff2b4103e376c56c8a88a1  venc-hevc/0004-local-venc-hevc-log-product-code.patch
+7ec928ab06f24abbe64d579458f96f04842137ec1d9ae3f8b6970dc05dfe02fa  vdec/0003-local-meson-vdec-parse-queued-before-draining.patch
+0edeba4f2b98e4d813b03face29c782b66e74258af56ea47434c47a8ec27bc99  vdec/0005-local-meson-vdec-resume-capture-set-up-before-event.patch
+426f370f350d65aeb85a68cbeb7ac89294d3eae2525a06b0f140b06ecc63ad20  vdec/0004-local-meson-vdec-poll-no-error-while-output-streams.patch
+8fa710ca2d5e83f804d8eb819be1710ed99e3d90466fe59bd76eb7eb3eddfffc  venc-integ/0001-local-meson-amvenc-avc-kbuild.patch
+badbab9ac7a724870c8cc633483cb8dfb73f10745123641c3aeee691e12fb70f  venc-integ/0002-local-meson-amvenc-hevc-kbuild.patch
+f759ca255910260ffb66fa1a3626a667f0a2508e71b7008108756f0089773ad2  venc-integ/0003-local-meson-amvenc-kconfig-makefiles.patch
+b42edbf581f5125c6f65a3c424a641cfa1632efb49892101e2f138a653e976c0  vdec/0006-local-meson-vdec-restore-v4l2-poll.patch

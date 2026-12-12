@@ -1,0 +1,232 @@
+diff --git a/venc-hevc/compat.c b/venc-hevc/compat.c
+index 1455bcb..18f2141 100644
+--- a/venc-hevc/compat.c
++++ b/venc-hevc/compat.c
+@@ -14,13 +14,54 @@
+ 
+ #include "compat.h"
+ 
+ MODULE_IMPORT_NS("DMA_BUF");
+ 
+ #define WAVE420L_SPI		187	/* vendor DT: interrupts = <0 0xbb 1> */
+ #define CBUS_RESET_BASE		0xffd01000
++#define G12A_EFUSE_BASE		0xff630000
++#define EFUSE_LIC2		0xe
+ 
+ struct henc_hw henc_hw;
+ 
++static int henc_g12a_efuse_check(void)
++{
++	void __iomem *efuse;
++	u32 lic2;
++
++	/* Vendor codec_io maps 0xff630000/0x2000 and readl()s word 0xe. */
++	efuse = ioremap(G12A_EFUSE_BASE, 0x2000);
++	if (!efuse)
++		return -ENOMEM;
++	lic2 = readl(efuse + (EFUSE_LIC2 << 2));
++	iounmap(efuse);
++
++	if (lic2 & BIT(12)) {
++		pr_err("HevcEnc: G12A LIC2=%#010x disables HEVC encoding\n", lic2);
++		return -EPERM;
++	}
++	pr_info("HevcEnc: G12A LIC2=%#010x allows HEVC encoding\n", lic2);
++	return 0;
++}
++
++int henc_platform_check(void)
++{
++	struct device_node *np;
++
++	np = of_find_compatible_node(NULL, NULL, "amlogic,g12a-vdec");
++	if (np) {
++		of_node_put(np);
++		henc_hw.cpu_type = MESON_CPU_MAJOR_ID_G12A;
++		return henc_g12a_efuse_check();
++	}
++	np = of_find_compatible_node(NULL, NULL, "amlogic,sm1-vdec");
++	if (np) {
++		of_node_put(np);
++		henc_hw.cpu_type = MESON_CPU_MAJOR_ID_SM1;
++		return 0;
++	}
++	return -ENODEV;
++}
++
+ void amports_switch_gate(const char *name, int enable)
+ {
+ 	if (enable)
+@@ -120,7 +161,9 @@ static int henc_get_fclks(void)
+ 
+ 	struct clk *div3, *div5;
+ 
+-	clkc = of_find_compatible_node(NULL, NULL, "amlogic,sm1-clkc");
++	clkc = of_find_compatible_node(NULL, NULL,
++		get_cpu_type() == MESON_CPU_MAJOR_ID_SM1 ?
++		"amlogic,sm1-clkc" : "amlogic,g12a-clkc");
+ 	if (!clkc)
+ 		return -ENODEV;
+ 	div3 = henc_get_clkc_clk(clkc, CLKID_FCLK_DIV3);
+@@ -157,7 +200,9 @@ int henc_hw_init(void)
+ 	struct resource res, irq_res;
+ 	int ret, irq;
+ 
+-	np = of_find_compatible_node(NULL, NULL, "amlogic,sm1-vdec");
++	np = of_find_compatible_node(NULL, NULL,
++		get_cpu_type() == MESON_CPU_MAJOR_ID_SM1 ?
++		"amlogic,sm1-vdec" : "amlogic,g12a-vdec");
+ 	if (!np)
+ 		return -ENODEV;
+ 	ret = of_address_to_resource(np, 0, &res);	/* "dos" */
+diff --git a/venc-hevc/compat.h b/venc-hevc/compat.h
+index 9d7c473..c9f3794 100644
+--- a/venc-hevc/compat.h
++++ b/venc-hevc/compat.h
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: GPL-2.0 */
+ /*
+  * Minimal stand-ins for the Amlogic vendor-kernel APIs used by the WAVE420L
+- * HevcEnc driver (vpu.c), implemented on mainline (6.18) for SM1 / S905X3.
++ * HevcEnc driver (vpu.c), implemented on mainline (6.12) for SM1 and G12A.
+  */
+ #ifndef __HENC_COMPAT_H__
+ #define __HENC_COMPAT_H__
+@@ -15,6 +15,7 @@
+ #include <linux/sizes.h>
+ 
+ struct henc_hw {
++	int cpu_type;
+ 	void __iomem *dos;	/* DOS block, shared with meson_vdec */
+ 	void __iomem *reset;	/* CBUS reset controller, RESET0 at +0x4 */
+ 	struct regmap *ao, *hhi;
+@@ -60,7 +61,7 @@ static inline u32 henc_regmap_read(struct regmap *map, u32 off)
+ #define READ_MPEG_REG(r)	readl(henc_hw.reset + (((r) - 0x400) << 2))
+ #define WRITE_MPEG_REG(r, v)	writel((v), henc_hw.reset + (((r) - 0x400) << 2))
+ 
+-/* ---- chip ids: only the ordering matters, the running chip is SM1 ---- */
++/* Vendor CPU IDs retained for the original driver's feature branches. */
+ #define MESON_CPU_MAJOR_ID_GXBB		0x1f
+ #define MESON_CPU_MAJOR_ID_GXL		0x21
+ #define MESON_CPU_MAJOR_ID_GXM		0x22
+@@ -73,11 +74,8 @@ static inline u32 henc_regmap_read(struct regmap *map, u32 off)
+ #define MESON_CPU_MAJOR_ID_TL1		0x2e
+ #define MESON_CPU_MAJOR_ID_TM2		0x2f
+ #define MESON_CPU_MAJOR_ID_SC2		0x32
+-static inline int get_cpu_type(void) { return MESON_CPU_MAJOR_ID_SM1; }
+-
+-/* G12A-only efuse check, never reached on SM1 */
+-#define EFUSE_LIC2		0
+-#define READ_EFUSE_REG(r)	0
++static inline int get_cpu_type(void) { return henc_hw.cpu_type; }
++int henc_platform_check(void);
+ 
+ /* ---- memory: CMA through the DMA API (dma address == phys on SM1) ---- */
+ unsigned long codec_mm_alloc_for_dma(const char *owner, int pages, int align, int flags);
+diff --git a/venc-hevc/vpu.c b/venc-hevc/vpu.c
+index 57e6e8a..f6b9d67 100644
+--- a/venc-hevc/vpu.c
++++ b/venc-hevc/vpu.c
+@@ -2025,6 +2025,8 @@ s32 init_HevcEnc_device(void)
+ 	r = class_register(&hevcenc_class);
+ 	if (r < 0) {
+ 		enc_pr(LOG_ERROR, "error create hevcenc class.\n");
++		unregister_chrdev(s_vpu_major, VPU_DEV_NAME);
++		s_vpu_major = 0;
+ 		return r;
+ 	}
+ 
+@@ -2034,10 +2036,14 @@ s32 init_HevcEnc_device(void)
+ 
+ 	if (IS_ERR(hevcenc_dev)) {
+ 		enc_pr(LOG_ERROR, "create hevcenc device error.\n");
++		r = PTR_ERR(hevcenc_dev);
++		hevcenc_dev = NULL;
+ 		class_unregister(&hevcenc_class);
+-		return -1;
++		unregister_chrdev(s_vpu_major, VPU_DEV_NAME);
++		s_vpu_major = 0;
++		return r;
+ 	}
+-	return r;
++	return 0;
+ }
+ 
+ s32 uninit_HevcEnc_device(void)
+@@ -2085,7 +2091,7 @@ static s32 vpu_probe(struct platform_device *pdev)
+ 	struct resource res;
+ 	struct device_node *np, *child;
+ 
+-	enc_pr(LOG_DEBUG, "vpu_probe fuck, clock_a: %d, clock_b: %d, clock_c: %d\n",
++	enc_pr(LOG_DEBUG, "vpu_probe clock_a: %d, clock_b: %d, clock_c: %d\n",
+ 		wave_clocka, wave_clockb, wave_clockc);
+ 
+ 	s_vpu_major = 0;
+@@ -2222,11 +2228,16 @@ static s32 vpu_probe(struct platform_device *pdev)
+ 			(ulong)ioremap(s_vpu_register.phys_addr, 0x4000);
+ 		s_vpu_register.size = 0x4000 - 1;
+ 	}
++	if (!s_vpu_register.virt_addr) {
++		err = -ENOMEM;
++		goto ERROR_PROVE_DEVICE;
++	}
+ 
+ 	/* get the major number of the character device */
+-	if (init_HevcEnc_device()) {
+-		err = -EBUSY;
+-		enc_pr(LOG_ERROR, "could not allocate major number\n");
++	err = init_HevcEnc_device();
++	if (err) {
++		enc_pr(LOG_ERROR, "could not register HevcEnc character device: %d\n",
++		       err);
+ 		goto ERROR_PROVE_DEVICE;
+ 	}
+ 	enc_pr(LOG_DEBUG, "SUCCESS alloc_chrdev_region\n");
+@@ -2254,8 +2265,9 @@ static s32 vpu_probe(struct platform_device *pdev)
+ 		enc_pr(LOG_DEBUG,
+ 			"success to probe vpu device with video memory from cma\n");
+ 	hevc_pdev = pdev;
+-	if (w4_v4l2_register(&pdev->dev))
+-		enc_pr(LOG_ERROR, "V4L2 encoder registration failed\n");
++	err = w4_v4l2_register(&pdev->dev);
++	if (err)
++		goto ERROR_PROVE_DEVICE;
+ 	return 0;
+ 
+ ERROR_PROVE_DEVICE:
+@@ -2284,7 +2296,8 @@ ERROR_PROVE_DEVICE:
+ 		}
+ 		s_vpu_irq_requested = false;
+ 	}
+-	uninit_HevcEnc_device();
++	if (s_vpu_major > 0)
++		uninit_HevcEnc_device();
+ 	return err;
+ }
+ 
+@@ -2520,6 +2533,10 @@ static s32 __init vpu_init(void)
+ 
+ 	enc_pr(LOG_DEBUG, "vpu_init\n");
+ 
++	res = henc_platform_check();
++	if (res)
++		return res;
++
+ 	if ((get_cpu_type() != MESON_CPU_MAJOR_ID_GXM)
+ 		&& (get_cpu_type() != MESON_CPU_MAJOR_ID_G12A)
+ 			&& (get_cpu_type() != MESON_CPU_MAJOR_ID_GXLX)
+@@ -2530,14 +2547,6 @@ static s32 __init vpu_init(void)
+ 			"The chip is not support hevc encoder\n");
+ 		return -1;
+ 	}
+-	if (get_cpu_type() == MESON_CPU_MAJOR_ID_G12A) {
+-		if ((READ_EFUSE_REG(EFUSE_LIC2)  >> 12) & 1) {
+-			enc_pr(LOG_DEBUG,
+-				"Chip efuse disabled H265\n");
+-			return -1;
+-		}
+-	}
+-
+ 	/* hk1: no DT node on mainline, create the device ourselves */
+ 	res = henc_hw_init();
+ 	if (res)

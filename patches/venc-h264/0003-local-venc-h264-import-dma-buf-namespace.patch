@@ -1,0 +1,13 @@
+diff --git a/venc-h264/compat.c b/venc-h264/compat.c
+index 6d33ca3..1a7251f 100644
+--- a/venc-h264/compat.c
++++ b/venc-h264/compat.c
+@@ -17,7 +17,7 @@
+ 
+ #include "compat.h"
+ 
+-MODULE_IMPORT_NS("DMA_BUF");
++MODULE_IMPORT_NS(DMA_BUF);
+ 
+ #define VENC_NUM_CANVAS		12	/* encoder.c uses enc_canvas_offset + 0..11 */
+ #define HCODEC_MBOX2_SPI	45	/* "mailbox_2" in the vendor DT */

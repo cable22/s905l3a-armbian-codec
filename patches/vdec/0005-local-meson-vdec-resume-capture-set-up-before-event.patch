@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: One-KVM <local@onekvm>
+Date: Sun, 07 Dec 2026 14:20:00 +0000
+Subject: [PATCH] local: meson-vdec: resume when CAPTURE is already set up
+
+Adapted from Armbian build PR #11070.
+Origin: https://github.com/armbian/build/pull/11070
+Signed-off-by: One-KVM <local@onekvm>
+---
+--- a/drivers/staging/media/meson/vdec/vdec_helpers.c
++++ b/drivers/staging/media/meson/vdec/vdec_helpers.c
+@@ -453,6 +453,48 @@
+ }
+ EXPORT_SYMBOL_GPL(amvdec_set_par_from_dar);
+ 
++/*
++ * Check the planes of the allocated capture buffers, not the size the
++ * session remembers: S_FMT can change that one after buffers exist.
++ */
++static bool amvdec_capture_fits(struct amvdec_session *sess, u32 width,
++				u32 height, u32 dpb_size)
++{
++	struct vb2_queue *q = v4l2_m2m_get_dst_vq(sess->m2m_ctx);
++	u32 size = ALIGN(width * height, SZ_64K);
++	unsigned int i, num = vb2_get_num_buffers(q);
++
++	if (!num || num < dpb_size)
++		return false;
++
++	for (i = 0; i < num; i++) {
++		struct vb2_buffer *vb = vb2_get_buffer(q, i);
++
++		if (!vb)
++			return false;
++
++		switch (sess->pixfmt_cap) {
++		case V4L2_PIX_FMT_NV12M:
++			if (vb->num_planes != 2 ||
++			    vb2_plane_size(vb, 0) < size ||
++			    vb2_plane_size(vb, 1) < size / 2)
++				return false;
++			break;
++		case V4L2_PIX_FMT_YUV420M:
++			if (vb->num_planes != 3 ||
++			    vb2_plane_size(vb, 0) < size ||
++			    vb2_plane_size(vb, 1) < size / 4 ||
++			    vb2_plane_size(vb, 2) < size / 4)
++				return false;
++			break;
++		default:
++			return false;
++		}
++	}
++
++	return true;
++}
++
+ void amvdec_src_change(struct amvdec_session *sess, u32 width,
+ 		       u32 height, u32 dpb_size, u32 bitdepth)
+ {
+@@ -475,7 +517,13 @@
+ 		sess->fmt_out->codec_ops->resume(sess);
+ 	} else {
+ 		sess->status = STATUS_NEEDS_RESUME;
+-		sess->changed_format = 0;
++		/*
++		 * FFmpeg sets up CAPTURE before the SOURCE_CHANGE event and
++		 * only calls STREAMON afterwards. Keep changed_format when
++		 * the allocated buffers already fit the reported format.
++		 */
++		sess->changed_format = amvdec_capture_fits(sess, width, height,
++							   dpb_size);
+ 	}
+ 
+ 	sess->width = width;
