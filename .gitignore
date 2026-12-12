@@ -12,7 +12,14 @@ build/
 /artifacts/
 /scratch/
 
+# 本地工作区指南，不随最小发布集分发
+AGENTS.md
+
 # 大体积镜像文件（本地归档，绝不进 Git）
 *.img
 *.img.gz
 *.img.xz
+
+# GitHub Actions 本地构建产物
+/dist/
+/.build-work/

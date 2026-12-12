@@ -16,4 +16,3 @@ jobs:
       - name: Check shell syntax
         run: |
           bash -n tools/box-vdec/*.sh
-          bash -n tools/box-hevc/*.sh
