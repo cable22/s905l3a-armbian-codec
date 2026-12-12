@@ -43,7 +43,7 @@ jobs:
             exit 1
           }
           if [[ -n '${{ inputs.base_asset }}' ]]; then
-            [[ '${{ inputs.base_asset }}' =~ ^amlogic_s905l3a_trixie_6\.12\.[A-Za-z0-9._-]+_server_[A-Za-z0-9._-]+\.img\.gz$ ]] || {
+            [[ '${{ inputs.base_asset }}' =~ ^[A-Za-z0-9._-]*amlogic_s905l3a_trixie_6\.12\.[A-Za-z0-9._-]+_server_[A-Za-z0-9._-]+\.img\.gz$ ]] || {
               echo 'invalid base_asset' >&2
               exit 1
             }
