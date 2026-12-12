@@ -60,6 +60,18 @@ cd patches && sha256sum -c SHA256SUMS && cd ..
 
 构建时按写死的 URL 下载并核对 SHA-256，不放在仓库里。Actions 里要配 `AVC_FIRMWARE_URL`、`HEVC_FIRMWARE_URL`、`HEVC_LICENSE_URL` 三个变量。
 
+## 发布 Release
+
+构建好的固件包校验通过后，用脚本发成 Release：
+
+```bash
+./tools/box-vdec/publish-release.sh \
+  firmware-6.12.111-20261212 \
+  artifacts/box-vdec/images/ci-2026.12.12/unpacked
+```
+
+脚本会先验 SHA-256 和 gzip，再从 `.manifest.txt` 生成 Release notes，上传 `.img.gz`、`.sha256`、`.manifest.txt`。
+
 ## 追新
 
 ophub 发新版后，想更新就点一次 Actions：
