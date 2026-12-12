@@ -9,6 +9,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 ENCODER_REPO="https://github.com/ray38080289/meson-sm1-codecs.git"
 ENCODER_COMMIT="eb7a44464af1c7793f793698e309abe4e6ad82da"
+mkdir -p "$REPO/scratch"
 WORK="$(mktemp -d "$REPO/scratch/update-patch.XXXXXX")"
 trap 'rm -rf -- "$WORK"' EXIT
 
