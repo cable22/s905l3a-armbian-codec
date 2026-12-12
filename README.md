@@ -16,6 +16,8 @@ S905L3A（G12A，E900V22C / CM311A-YST）盒子在 ophub Armbian 上的硬件编
 
 VP9、MPEG-2、HEVC 10bit 没跑通。解码看 ffmpeg 实际输出帧数判断，不看退出码。ffmpeg 7.x 的 V4L2 解码偶发 `Assertion pkt failed`，回归用 ffmpeg 6.0.1。连续 4K60 HEVC 解码需留足间隔回收 CMA。
 
+One-KVM 0.3.0 服务端也已跑通硬编：开启 `ONE_KVM_V4L2M2M_ALLOW=1` 后，创建 H.264 / HEVC WebRTC 会话会分别调用 `h264_v4l2m2m` / `hevc_v4l2m2m`，`amvenc_avc` / `amvenc_hevc` 引用计数从 0 变 1。浏览器端到端播放仍待验收。
+
 ## 内容
 
 | 目录 | 内容 |
