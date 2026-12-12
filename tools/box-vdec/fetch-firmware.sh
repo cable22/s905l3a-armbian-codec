@@ -14,7 +14,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+REPO="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 TMP="${FIRMWARE_DOWNLOAD_DIR:-$REPO/scratch/firmware-download}"
 AVC_DEST="$REPO/artifacts/box-vdec/vendor/ga_h264_enc_cabac.bin"
 HEVC_DIR="$REPO/artifacts/box-hevc/candidate-6.12.111-ophub"
