@@ -12,8 +12,17 @@ build/
 /artifacts/
 /scratch/
 
-# 本地工作区指南，不随最小发布集分发
+# 本地工作区资料：保留在本地，不随最小发布集分发
 AGENTS.md
+/docs/
+/tools/box-hevc/
+/tools/box-vdec/avc-encode-test.sh
+/tools/box-vdec/avc-stability-test.sh
+/tools/box-vdec/vdec-build-deploy.sh
+/tools/box-vdec/vdec-test.sh
+/patches/vdec/README.md
+/patches/venc-h264/README.md
+/patches/venc-hevc/README.md
 
 # 大体积镜像文件（本地归档，绝不进 Git）
 *.img
