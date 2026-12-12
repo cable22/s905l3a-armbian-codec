@@ -1,68 +1,72 @@
-# S905L3A Armbian Codec
+# s905l3a-armbian-codec
 
-E900V22C / CM311A-YST 等 S905L3A（G12A）盒子跑 ophub Armbian 的硬件编解码补丁和构建脚本。
+S905L3A（G12A，E900V22C / CM311A-YST）盒子在 ophub Armbian 上的硬件编解码补丁和构建脚本。解码基于 ophub 的 `meson-vdec`，编码基于 [meson-sm1-codecs](https://github.com/ray38080289/meson-sm1-codecs) 移植到 G12A 和 6.12 内核。
 
-## 实测能力
+测试机跑的是 `6.12.111-ophub`，从 U 盘启动。
 
-| 能力 | 结果 |
+## 实测结果
+
+| 方向 | 格式 | 分辨率 | 结果 |
+|---|---|---|---|
+| 解码 | H.264 / HEVC | 4K30、4K60 | 满帧，需 `cma=512M` |
+| 编码 | H.264 | 1080p60 | 1800/1800 帧，约 57fps |
+| 编码 | HEVC | 1080p60 | 1800/1800 帧，约 60fps |
+| 编码 | H.264 / HEVC | 1080p30 | 1800 秒 / 54000 帧 |
+
+VP9、MPEG-2、HEVC 10bit 没跑通。解码看 ffmpeg 实际输出帧数判断，不看退出码。
+
+## 内容
+
+| 目录 | 内容 |
 |---|---|
-| H.264 / HEVC 1080p60 硬编 | 实机满帧，H.264 约 57fps，HEVC 约 60fps |
-| H.264 / HEVC 4K30、4K60 硬解 | 实机满帧，需 `cma=512M` |
-| H.264 / HEVC 1080p30 长稳 | 1800 秒 / 54000 帧通过 |
-| VP9、MPEG-2、HEVC 10bit | 没打通 |
+| `patches/vdec/` | G12A HEVC 注册、VP9 撤除、drain/poll/resume 修复 |
+| `patches/venc-h264/` | H.264 编码器的 G12A 和 6.12 V4L2 适配 |
+| `patches/venc-hevc/` | HEVC 编码器的 G12A 和 6.12 V4L2 适配 |
+| `patches/venc-integ/` | 编码器加入 Kbuild 的补丁 |
+| `tools/box-vdec/` | 补丁检查、镜像构建、解码帧数验收脚本 |
+| `.github/workflows/` | 补丁门禁、手动追新、手动构建镜像 |
 
-硬解成功与否按实际输出帧数判断，不看退出码。
+## 构建
 
-## 用法
-
-先锁定 ophub 镜像和内核 commit，再改补丁。检查补丁能不能干净应用：
-
-```bash
-cd patches && sha256sum -c SHA256SUMS && cd ..
-./tools/box-vdec/update-patch.sh 6.12.y <完整40位内核commit>
-```
-
-构建可刷镜像（GitHub Actions 里点 `build-candidate`，或本地跑）：
+镜像从 ophub release 构建，用固定内核 commit，不追 `main`：
 
 ```bash
 ./tools/box-vdec/build-codec-image.sh \
-  --release-tag <ophub release tag> \
-  --kernel-commit <完整40位内核commit> \
-  --kernel-series 6.12 \
-  --codename trixie \
+  --release-tag Armbian_trixie_arm64_server_2026.10 \
+  --base Armbian_26.11.0_amlogic_s905l3a_trixie_6.12.111_server_2026.10.01.img.gz \
+  --kernel-commit 96703e4e4384b44016bb2769fca742de1468b320 \
+  --kernel-series 6.12 --codename trixie \
   --allow-compiler-mismatch \
-  --outdir dist \
-  --workdir "$PWD/.build-work"
+  --outdir dist --workdir "$PWD/.build-work"
 ```
 
-构建时下载两个固件，来源和 SHA-256 在 `fetch-firmware.sh` 里写死：
+脚本从镜像里提取 headers，打补丁，编译 `meson-vdec.ko`、`amvenc_avc.ko`、`amvenc_hevc.ko`，再写回镜像做逐字节校验。
 
-- `ga_h264_enc_cabac.bin`：从 CoreELEC `media_modules-aml` 的 `h264_enc.bin` 容器里提取
-- `monet.bin` 和许可证：starfive-tech `soft_3rdpart` 的 `wave420l/firmware/`
+GitHub Actions 里点 `build-candidate` 跑同样的事，填 `kernel_commit`、`release_tag`；release 里有多个 6.12 镜像时再填 `base_asset`。产物是 Actions artifact，下载后自己刷。
 
-在仓库 Settings → Secrets and variables → Actions → Variables 配好三个 URL：
+补丁能不能打上，先单独检查：
 
-```text
-AVC_FIRMWARE_URL
-HEVC_FIRMWARE_URL
-HEVC_LICENSE_URL
+```bash
+cd patches && sha256sum -c SHA256SUMS && cd ..
+./tools/box-vdec/update-patch.sh 6.12.y 96703e4e4384b44016bb2769fca742de1468b320
 ```
 
-构建产物是 Actions artifact，下载后自己刷机验收。4K 解码要在 `/boot/uEnv.txt` 里设 `cma=512M`，256M 下会分配失败。
+## 固件
 
-## 文件
+| 文件 | 来源 |
+|---|---|
+| `ga_h264_enc_cabac.bin` | [CoreELEC/media_modules-aml](https://github.com/CoreELEC/media_modules-aml) 的 `h264_enc.bin`，脚本提取同名条目 |
+| `monet.bin`、许可证 | [starfive-tech/soft_3rdpart](https://github.com/starfive-tech/soft_3rdpart) 的 `wave420l/firmware/` |
 
-- `patches/`：vdec、venc-h264、venc-hevc、venc-integ 四组补丁和 `SHA256SUMS`
-- `tools/box-vdec/`：补丁检查、release 查询、固件下载、镜像构建、解码帧数验收脚本
-- `.github/workflows/`：补丁门禁、手动查 release、手动构建候选镜像
+构建时按写死的 URL 下载并核对 SHA-256，不放在仓库里。Actions 里要配 `AVC_FIRMWARE_URL`、`HEVC_FIRMWARE_URL`、`HEVC_LICENSE_URL` 三个变量。
 
 ## 追新
 
-ophub 出新版本时，想更新就手动点一次 Actions：
+ophub 发新版后，想更新就点一次 Actions：
 
-1. `track-ophub-release` 查最新 tag 和 S905L3A 镜像资产
-2. 锁定镜像里完整的 40 位内核 commit
-3. 跑 `update-patch.sh` 看补丁是否还能打上；冲突就改最小补丁并更新 `patches/SHA256SUMS`
-4. `build-candidate` 构建，传 `release_tag` 和 `kernel_commit`；release 里镜像不唯一时再传 `base_asset`
+1. `track-ophub-release` 查新 tag 和 S905L3A 镜像名
+2. 从新镜像里找完整的 40 位内核 commit
+3. `update-patch.sh` 检查补丁；冲突就改最小补丁并更新 `patches/SHA256SUMS`
+4. `build-candidate` 构建，产物下载后实机测帧数
 
-失败先看 Actions 日志里的 `patch-check.log` 和构建日志。新镜像的编码帧数要重新实机测，别沿用旧结果。
+失败看 Actions 日志里的 `patch-check.log` 和构建日志。新镜像的帧数要重新测，别沿用旧结果。
