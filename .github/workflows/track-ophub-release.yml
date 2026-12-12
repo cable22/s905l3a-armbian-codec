@@ -1,0 +1,78 @@
+name: track-ophub-release
+
+# 手动检查上游：你想追新时自己在 Actions 页面点 Run workflow。
+# 不会自动构建、不会自动发布。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check latest ophub release
+        id: check
+        run: |
+          ./tools/box-vdec/check-ophub-release.sh .github/ophub-last-release.txt | tee release.env
+          cat release.env >> "$GITHUB_OUTPUT"
+
+      - name: Create tracking issue for new release
+        if: steps.check.outputs.NEW_RELEASE == '1'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const out = process.env.CHECK_OUTPUT || '';
+            const get = (k) => (out.match(new RegExp('^' + k + '=(.*)$', 'm')) || [])[1] || '';
+            const tag = get('LATEST_TAG');
+            const asset = get('ASSET_NAME');
+            const url = get('ASSET_URL');
+            const title = `ophub upstream released ${tag}`;
+            const body = [
+              '手动检查发现新的 ophub release：',
+              '',
+              `- tag: \`${tag}\``,
+              `- asset: \`${asset}\``,
+              `- url: ${url}`,
+              '',
+              '下一步（人工确认）：',
+              '1. 从镜像内 `/etc/armbian-release` 或构建日志锁定完整 40 位内核 commit。',
+              '2. 运行 `./tools/box-vdec/update-patch.sh 6.12.y <commit>` 确认补丁可干净应用。',
+              '3. 手动触发 `build-candidate` workflow，填入 release tag 和 commit。',
+              '4. 静态校验通过后自行决定是否刷机实机验收；不要自动标 stable。',
+              '',
+              '本 issue 由 `track-ophub-release` 自动生成。'
+            ].join('\n');
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'ophub-tracking',
+              per_page: 100
+            });
+            if (!issues.some(i => i.title === title)) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['ophub-tracking']
+              });
+            }
+        env:
+          CHECK_OUTPUT: ${{ toJSON(steps.check.outputs) }}
+
+      - name: Update last-seen release state
+        if: steps.check.outputs.NEW_RELEASE == '1'
+        run: |
+          printf '%s\n' '${{ steps.check.outputs.LATEST_TAG }}' > .github/ophub-last-release.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .github/ophub-last-release.txt
+          git commit -m "chore: track ophub release ${{ steps.check.outputs.LATEST_TAG }}" || echo "no changes to commit"
+          git push

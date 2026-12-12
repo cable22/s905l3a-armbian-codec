@@ -1,0 +1,19 @@
+name: verify-patches
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check patch checksums
+        run: cd patches && sha256sum -c SHA256SUMS
+      - name: Check patches apply cleanly on pinned ophub baseline
+        run: ./tools/box-vdec/update-patch.sh 6.12.y 96703e4e4384b44016bb2769fca742de1468b320
+      - name: Check shell syntax
+        run: |
+          bash -n tools/box-vdec/*.sh
+          bash -n tools/box-hevc/*.sh

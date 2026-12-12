@@ -1,0 +1,94 @@
+name: build-candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_commit:
+        description: 'ophub/linux-6.12.y full 40-char commit (must be pinned, not main)'
+        required: true
+        type: string
+      release_tag:
+        description: 'ophub release tag, e.g. Armbian_trixie_arm64_server_2026.12'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate inputs
+        run: |
+          [[ '${{ inputs.kernel_commit }}' =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'kernel_commit must be a full 40-char lowercase SHA' >&2
+            exit 1
+          }
+          [[ '${{ inputs.release_tag }}' =~ ^[A-Za-z0-9._-]+$ ]] || {
+            echo 'invalid release_tag' >&2
+            exit 1
+          }
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils file git curl xz-utils gzip e2fsprogs fdisk mtools parted
+
+      - name: Verify patch checksums and apply baseline
+        run: |
+          (cd patches && sha256sum -c SHA256SUMS)
+          ./tools/box-vdec/update-patch.sh 6.12.y '${{ inputs.kernel_commit }}'
+
+      - name: Fetch verified firmware assets
+        env:
+          AVC_FIRMWARE_URL: ${{ vars.AVC_FIRMWARE_URL }}
+          HEVC_FIRMWARE_URL: ${{ vars.HEVC_FIRMWARE_URL }}
+          HEVC_LICENSE_URL: ${{ vars.HEVC_LICENSE_URL }}
+        run: |
+          ./tools/box-vdec/fetch-firmware.sh
+
+      - name: Build flashable candidate image
+        env:
+          JOBS: '4'
+        run: |
+          ./tools/box-vdec/build-codec-image.sh \
+            --release-tag '${{ inputs.release_tag }}' \
+            --kernel-commit '${{ inputs.kernel_commit }}' \
+            --kernel-series 6.12 \
+            --codename trixie \
+            --allow-compiler-mismatch \
+            --outdir "$GITHUB_WORKSPACE/dist" \
+            --workdir "$RUNNER_TEMP/codec-build" \
+            --keep-work
+
+      - name: Verify candidate checksums
+        run: |
+          cd dist
+          sha256sum -c *.img.gz.sha256
+          gzip -t *.img.gz
+          ls -lh
+
+      - name: Upload candidate image
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ inputs.release_tag }}-${{ github.sha }}
+          path: |
+            dist/*.img.gz
+            dist/*.img.gz.sha256
+            dist/*.manifest.txt
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ inputs.release_tag }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/codec-build/*.log
+          retention-days: 14
+          if-no-files-found: warn
