@@ -1,6 +1,6 @@
 > S905L3A（G12A）盒子上 VP9 硬件解码的完整攻坚记录与结案。
-> 现状：判死并撤除注册；**原因未定论**（驱动不稳与 SKU 阉割两说并存，见 §0）。
-> 更新：2026-10-16，2026-10-31 修订
+> 现状：本机仍不注册 VP9；**结论细化为“平台有 VP9 能力定义和固件容器条目，但本机没有可用路径”**。
+> 更新：2026-10-16，2026-10-31 修订；2026-12-07 补入 G12A vendor 能力表/efuse 定义与固件容器证据。
 
 ## 〇、2026-10-31 修订（重要）
 
@@ -19,11 +19,23 @@
 至少说明 VP9 在 S905L3A 这个 SKU 上不可用；至于是固件没打包还是硅片没有，
 现有资料无法区分。唯一未被解释的反证仍是安卓 magisk 模块，需核对它是否真走硬件。
 
+### 2026-12-07 补充：G12A 平台定义和固件容器证据
+
+本轮从本地 vendor 源码与社区 Android 9 镜像补到几条可追溯证据：
+
+| 证据 | 位置 | 含义 |
+|---|---|---|
+| `decoder_cpu_ver_info.c` 中 `AM_MESON_CPU_MAJOR_ID_G12A` 的能力标志为 `FMT_VDEC_ALL \| FMT_HEVC_VP9_AVS2`，并存在 `amlogic, cpu-major-id-g12a` 匹配项 | `scratch/upstream/media_modules-aml/drivers/common/chips/decoder_cpu_ver_info.c:86`、`@832` | G12A 平台级 vendor 驱动定义包含 VP9；不能再说“G12A 架构完全没有 VP9 路径”。 |
+| `check_efuse_chip()` 把 `EFUSE_LIC2[11:8]` 按 `{avs2, vp9, h265, h264}` 解码，并定义 `EFUSE_LIC2` 为偏移 `0xe` | `scratch/upstream/media_modules-aml/drivers/common/chips/chips.c:33`、`chips.h:25` | VP9 是可被 efuse/license 位独立控制的格式；H.265 也有自己的位。因此“同芯片家族有 VP9 代码”不等于“本机 SKU 开放”。 |
+| 当前盒子 `/sys/devices/platform/efuse/efuse0/nvmem` 读回全 0，且 DT compatible 为 `amlogic,meson-gxbb-efuse` | 本机只读 sysfs | 主线 efuse 驱动没有给出可比对的 G12A LIC2 语义值，不能据此判定本机 VP9 bit 是否熔断；只能说明缺少可用的寄存器证据。 |
+| slimBOXtv Android 9 镜像 `video_ucode.bin` 的字符串表存在 `g12a_vp9.bin`、`g12a_vp9_mmu.bin`；`firmware.ko` 同时识别 `g12a` 与 `vp9_g12a` | `scratch/box-vdec/fw-slimbox/components/firmware/video/video_ucode.bin`、`components/modules/firmware.ko` | 原厂/社区 Android 固件把 G12A VP9 固件打包进统一容器；证明固件侧存在 G12A VP9 条目，但不能直接给 mainline `meson-vdec` 使用。 |
+| 恢复 VP9 注册并叠加 2026 年五项 decoding 修复后，1080p120 VP9 webm 仍 5/5 轮 `0/120` 静默挂起 | 本轮复测 | 当前 ophub 6.12.111 主线路径仍不可用；没有满帧证据，继续维持“不标支持”。 |
+
+**修正后的判断**：G12A 平台存在 VP9 能力定义和 G12A VP9 固件条目，因此“硅片根本没有 VP9 块”不是可成立结论；但 S905L3A 本机在 Android 9 原厂路径报告不支持、当前 ophub mainline 路径 0 帧挂起，且主线 efuse 读数无法核验 license bit，所以本机只能定为 **“硬件路径曾被平台定义/打包，但在该 SKU 与当前系统上不可用，原因未能最终定位（SKU license/efuse、组件缺失、主线驱动路径均未被单独证伪）”**。不做无证据的“已支持”或“硅片必无”绝对化表述。
+
 ## 一、一句话结论
 
-**VP9 硬解在这台盒子上做不成，但原因未定论**：mainline `meson-vdec` 的 VP9 路径确实不稳
-（上游 2026 年仍在修竞态与挂起缺陷），表现为「STREAMON 后静默挂起、0 帧、dmesg 零消息」；
-但同型号原厂 Android 9 实测也不支持 VP9，所以不能排除 S905L3A 本就不提供 VP9。
+**VP9 硬解在这台盒子上做不成，原因可限定但未能最终定位**：平台级 vendor 驱动和 Android 固件容器都证明 G12A 有 VP9 能力/固件定义，但同型号原厂 Android 9 实测不支持，当前 ophub mainline 路径在恢复注册和新驱动修复后仍 0 帧静默挂起；主线 efuse sysfs 只返回全 0，不能核验 SKU license bit。因此只能判定“本机没有可用 VP9 硬解路径”，不能进一步断言“硅片完全没有 VP9 块”。
 
 ## 二、~~硬件阉割~~（已撤回 2026-10-16）
 
