@@ -1,5 +1,5 @@
 From c5cc1311f4e729aa66a2dcd5b73eaf640bfa3df6 Mon Sep 17 00:00:00 2001
-From: onekvm-codec <onekvm-codec@localhost>
+From: s905l3a-codec <s905l3a-codec@localhost>
 Date: Sat, 31 Oct 2026 05:23:51 +0000
 Subject: [PATCH 1/2] media: meson-vdec: register HEVC decoding on G12A
 

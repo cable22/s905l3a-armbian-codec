@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: One-KVM <local@onekvm>
+From: s905l3a-codec <s905l3a-codec@localhost>
 Date: Sun, 07 Dec 2026 14:00:00 +0000
 Subject: [PATCH] local: meson-vdec: parse queued buffers before draining
 
@@ -9,7 +9,7 @@ are never decoded. FFmpeg queues 16 buffers ahead, so the tail frames are lost.
 Keep parsing until the OUTPUT queue is empty, then drain or write EOS.
 
 Origin: https://github.com/armbian/build/pull/11069
-Signed-off-by: One-KVM <local@onekvm>
+Signed-off-by: s905l3a-codec <s905l3a-codec@localhost>
 ---
 diff --git a/drivers/staging/media/meson/vdec/esparser.c b/drivers/staging/media/meson/vdec/esparser.c
 index 97dbe1a02..e06df6fd1 100644

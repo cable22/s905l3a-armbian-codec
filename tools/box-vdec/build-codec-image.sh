@@ -310,7 +310,7 @@ BUILD_OPTIONS=(--base "$BASE" --module "$ARTIFACTS_DIR/meson-vdec.ko"
   --avc-encoder "$ARTIFACTS_DIR/amvenc_avc.ko" --hevc-encoder "$ARTIFACTS_DIR/amvenc_hevc.ko"
   --avc-firmware "$ARTIFACTS_DIR/ga_h264_enc_cabac.bin" --hevc-firmware "$ARTIFACTS_DIR/monet.bin"
   --hevc-license "$ARTIFACTS_DIR/monet-LICENSE.txt" --source-note "$SOURCE_NOTE"
-  --suffix onekvm-hevc --outdir "$OUTDIR" --workdir "$WORKDIR/image-build")
+  --suffix s905l3a-codec --outdir "$OUTDIR" --workdir "$WORKDIR/image-build")
 if (( KEEP_WORK )); then BUILD_OPTIONS+=(--keep-work); fi
 "$SCRIPT_DIR/build-flashable-image.sh" "${BUILD_OPTIONS[@]}"
 if (( ! KEEP_WORK )); then rm -f "$IMG" "$WORKDIR/rootfs.ext4"; fi

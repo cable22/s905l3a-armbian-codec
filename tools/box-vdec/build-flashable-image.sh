@@ -11,7 +11,7 @@
 #   --hevc-license <文件>   HEVC 固件许可证（默认与 HEVC 模块同目录）
 #   --source-note <文件>    已核实的内核 commit、headers、工具链和固件来源（构建必填）
 #   --no-encoder            显式构建解码专用镜像，不是双编码交付物
-#   --suffix <str>          输出文件名后缀（默认 onekvm-hevc）
+#   --suffix <str>          输出文件名后缀（默认 s905l3a-codec）
 #   --outdir <dir>          输出目录（默认 artifacts/box-vdec/images）
 #   --workdir <dir>         工作目录（默认 scratch/image-build/work）
 #   --keep-work             成功后保留本次中间文件（失败始终保留）
@@ -28,7 +28,7 @@ VENDOR="$REPO/artifacts/box-vdec/vendor"
 BASE=""; MODULE=""; ENCODER=""; HEVC_ENCODER=""
 AVC_FIRMWARE=""; HEVC_FIRMWARE=""; HEVC_LICENSE=""; SOURCE_NOTE_FILE=""
 WITH_ENCODER=1
-SUFFIX="onekvm-hevc"
+SUFFIX="s905l3a-codec"
 OUTDIR="$REPO/artifacts/box-vdec/images"
 WORKDIR="$REPO/scratch/image-build/work"
 KEEP_WORK=0; DRY_RUN=0
@@ -235,7 +235,7 @@ if (( WITH_ENCODER )); then
   printf 'amvenc_avc\n' > "$RUN/amvenc_avc.conf"
   printf 'amvenc_hevc\n' > "$RUN/amvenc_hevc.conf"
   W+=("mkdir /lib/firmware/meson" "mkdir /lib/firmware/meson/venc")
-  W+=("mkdir /etc/modules-load.d" "mkdir /usr/share/doc/onekvm-codec")
+  W+=("mkdir /etc/modules-load.d" "mkdir /usr/share/doc/s905l3a-codec")
   SOURCES+=(
     "$ENCODER" "$HEVC_ENCODER" "$AVC_FIRMWARE" "$HEVC_FIRMWARE"
     "$RUN/amvenc_avc.conf" "$RUN/amvenc_hevc.conf" "$HEVC_LICENSE"
@@ -245,7 +245,7 @@ if (( WITH_ENCODER )); then
     "/lib/firmware/meson/venc/ga_h264_enc_cabac.bin"
     "/lib/firmware/meson/venc/monet.bin"
     "/etc/modules-load.d/amvenc_avc.conf" "/etc/modules-load.d/amvenc_hevc.conf"
-    "/usr/share/doc/onekvm-codec/monet-LICENSE.txt"
+    "/usr/share/doc/s905l3a-codec/monet-LICENSE.txt"
   )
 fi
 for i in "${!SOURCES[@]}"; do
@@ -371,7 +371,7 @@ info "sha256: $SHA"
 
 MANIFEST="$OUTDIR/${stem}-${SUFFIX}.manifest.txt"
 {
-  printf '# One-KVM S905L3A 专用可刷镜像清单\n'
+  printf '# S905L3A 专用可刷镜像清单\n'
   printf '生成时间        : %s\n' "$(date -Is)"
   printf '目标机型        : E900V22C / S905L3A / Amlogic G12A（不适用于其他机型）\n'
   printf '基础镜像        : %s\n' "$BASE"

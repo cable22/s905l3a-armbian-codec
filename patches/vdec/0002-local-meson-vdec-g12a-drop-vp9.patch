@@ -1,5 +1,5 @@
 From e3fd826c24f2f6d0a5804406fb321f95139b8da9 Mon Sep 17 00:00:00 2001
-From: onekvm-codec <onekvm-codec@localhost>
+From: s905l3a-codec <s905l3a-codec@localhost>
 Date: Sat, 31 Oct 2026 05:23:51 +0000
 Subject: [PATCH 2/2] local: meson-vdec: drop VP9 from the G12A format table
 
